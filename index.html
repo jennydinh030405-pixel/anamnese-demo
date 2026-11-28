@@ -519,6 +519,32 @@ nav[aria-label^="Praxis"] .navbtn:nth-child(1){--ic:var(--i-users)}nav[aria-labe
 .bmi__note strong { color: var(--zone, var(--primary)); font-weight: 600; }
 .bmi__nan { text-align: center; padding: 12px; color: var(--danger); font-weight: 600; font-size: 0.9rem; }
 
+/* ================= KI-Figur „Kiki" ================= */
+.kiki { display: flex; align-items: center; gap: 14px; background: var(--surface-2); border-radius: var(--radius); padding: 12px 14px; }
+.kiki__bot { width: 72px; height: 72px; flex: 0 0 auto; animation: kfloat 3.2s ease-in-out infinite; }
+.kiki__bot svg { width: 100%; height: 100%; overflow: visible; }
+.k-eyes { transform-origin: 50px 58px; animation: kblink 4.5s infinite; }
+.k-star { transform-origin: 50px 10px; animation: ktwinkle 2.4s ease-in-out infinite; }
+.kiki__say { position: relative; background: var(--surface); border-radius: 12px; padding: 10px 14px; font-size: 0.88rem; color: var(--text-heading); box-shadow: var(--shadow); }
+.kiki__say::before { content: ""; position: absolute; left: -7px; top: 50%; margin-top: -7px; border: 7px solid transparent; border-left: 0; border-right-color: var(--surface); }
+.kiki__say b { color: var(--primary); font-weight: 600; }
+.kiki.think .kiki__bot { animation: khop .55s ease-in-out infinite; }
+.kiki.think .k-star { animation: kspin .9s linear infinite; }
+.dots span { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--primary); margin: 0 2px; animation: kdot 1s infinite; }
+.dots span:nth-child(2) { animation-delay: .15s; } .dots span:nth-child(3) { animation-delay: .3s; }
+.botrow { display: flex; align-items: flex-end; gap: 8px; align-self: flex-start; max-width: 96%; }
+.botrow .msg { max-width: 100%; }
+.bota { width: 32px; height: 32px; flex: 0 0 auto; }
+.bota svg { width: 100%; height: 100%; overflow: visible; }
+.bota .k-star { display: none; }
+@keyframes kfloat { 50% { transform: translateY(-5px); } }
+@keyframes khop { 50% { transform: translateY(-8px) rotate(-4deg); } }
+@keyframes kblink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes ktwinkle { 50% { transform: scale(1.25); opacity: .7; } }
+@keyframes kspin { to { transform: rotate(360deg); } }
+@keyframes kdot { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .kiki__bot, .k-eyes, .k-star, .dots span { animation: none !important; } }
+
 </style>
 <script>
 (function () {
@@ -674,6 +700,7 @@ nav[aria-label^="Praxis"] .navbtn:nth-child(1){--ic:var(--i-users)}nav[aria-labe
         <div class="panel" id="detail"></div>
         <div class="panel">
           <div class="panel__head"><h3 class="panel__title"><span class="ptitle i-ai"></span>KI-Assistent</h3><p class="eyebrow" id="kisub">Fragen zur ausgewählten Akte</p></div>
+          <div class="kiki" id="kiki"><div class="kiki__bot"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="kgr" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#8fd0ff"/><stop offset="1" stop-color="#2f80c8"/></radialGradient></defs><path class="k-ant" d="M50 22 V10" stroke="#2f80c8" stroke-width="4" stroke-linecap="round"/><path class="k-star" d="M50 2 l2.6 5.4 5.4 2.6 -5.4 2.6 -2.6 5.4 -2.6 -5.4 -5.4 -2.6 5.4 -2.6z" fill="#ffd27a"/><ellipse cx="50" cy="58" rx="38" ry="35" fill="url(#kgr)"/><ellipse cx="50" cy="60" rx="27" ry="21" fill="#fff" opacity=".95"/><g class="k-eyes"><ellipse cx="40" cy="58" rx="4.6" ry="6" fill="#1c2b3f"/><ellipse cx="60" cy="58" rx="4.6" ry="6" fill="#1c2b3f"/><circle cx="41.6" cy="55.6" r="1.8" fill="#fff"/><circle cx="61.6" cy="55.6" r="1.8" fill="#fff"/></g><ellipse cx="31" cy="68" rx="5" ry="3" fill="#ff9fb3" opacity=".7"/><ellipse cx="69" cy="68" rx="5" ry="3" fill="#ff9fb3" opacity=".7"/><path d="M45 69 Q50 73.5 55 69" stroke="#1c2b3f" stroke-width="2.4" fill="none" stroke-linecap="round"/><ellipse cx="13" cy="62" rx="5" ry="8" fill="#2f80c8"/><ellipse cx="87" cy="62" rx="5" ry="8" fill="#2f80c8"/></svg></div><div class="kiki__say" id="kiki-say"></div></div>
           <div class="chat" id="chat" aria-live="polite"></div>
           <div class="presets">
             <button type="button" class="pill" data-preset="sum">Fasse die Patientin zusammen</button>
@@ -3364,15 +3391,41 @@ var qrcode = function() {
     const t = setInterval(() => { i += step; el.textContent = text.slice(0, i); const c = $('#chat'); c.scrollTop = c.scrollHeight; if (i >= text.length) { clearInterval(t); el.textContent = text; done && done(); } }, 18);
   }
 
+
+  // ---------- KI-Figur „Kiki" ----------
+  const KIKI_SVG = `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="kgr2" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#8fd0ff"/><stop offset="1" stop-color="#2f80c8"/></radialGradient></defs><path class="k-ant" d="M50 22 V10" stroke="#2f80c8" stroke-width="4" stroke-linecap="round"/><path class="k-star" d="M50 2 l2.6 5.4 5.4 2.6 -5.4 2.6 -2.6 5.4 -2.6 -5.4 -5.4 -2.6 5.4 -2.6z" fill="#ffd27a"/><ellipse cx="50" cy="58" rx="38" ry="35" fill="url(#kgr2)"/><ellipse cx="50" cy="60" rx="27" ry="21" fill="#fff" opacity=".95"/><g class="k-eyes"><ellipse cx="40" cy="58" rx="4.6" ry="6" fill="#1c2b3f"/><ellipse cx="60" cy="58" rx="4.6" ry="6" fill="#1c2b3f"/><circle cx="41.6" cy="55.6" r="1.8" fill="#fff"/><circle cx="61.6" cy="55.6" r="1.8" fill="#fff"/></g><ellipse cx="31" cy="68" rx="5" ry="3" fill="#ff9fb3" opacity=".7"/><ellipse cx="69" cy="68" rx="5" ry="3" fill="#ff9fb3" opacity=".7"/><path d="M45 69 Q50 73.5 55 69" stroke="#1c2b3f" stroke-width="2.4" fill="none" stroke-linecap="round"/><ellipse cx="13" cy="62" rx="5" ry="8" fill="#2f80c8"/><ellipse cx="87" cy="62" rx="5" ry="8" fill="#2f80c8"/></svg>`;
+  function updateKiki() {
+    const k = $('#kiki'), say = $('#kiki-say'); if (!k) return;
+    const p = state.patients.find((x) => x.id === state.selected && x.status === 'abgeschickt');
+    k.classList.toggle('think', !!state.busy);
+    const txt = state.busy ? 'think' : p ? 'akte:' + p.id : 'idle';
+    if (say.dataset.t === txt) return; say.dataset.t = txt;
+    if (state.busy) say.innerHTML = 'Ich denke nach <span class="dots"><span></span><span></span><span></span></span>';
+    else if (p) say.innerHTML = `Ich schaue mir die Akte von <b>${esc(p.vorname)} ${esc(p.nachname)}</b> an. Was möchtest du wissen?`;
+    else say.innerHTML = 'Hallo! Ich bin <b>Kiki</b>, dein KI-Assistent. Wähle eine Akte aus.';
+  }
+  setInterval(updateKiki, 200);
   function renderChat() {
     const c = $('#chat');
     const p = state.patients.find((x) => x.id === state.selected && x.status === 'abgeschickt');
     $('#kisub').textContent = p ? `Akte ${p.vorname} ${p.nachname}` : 'Erst eine Akte auswählen';
     document.querySelectorAll('[data-preset]').forEach((b) => { b.disabled = b.dataset.preset === 'live' ? !state.patients.some((x) => x.live) : !p; });
-    c.innerHTML = state.chat.length ? state.chat.map((m) => `<div class="msg ${m.role} ${m.cls}">${m.html || esc(m.text)}</div>`).join('') : `<div class="msg sys">${p ? 'Frag den Assistenten zur ausgewählten Akte.' : 'Wähle oben eine abgeschickte Akte aus.'}</div>`;
+    c.innerHTML = state.chat.length ? state.chat.map((m) => m.role === 'bot' ? `<div class="botrow"><span class="bota">${KIKI_SVG}</span><div class="msg ${m.role} ${m.cls}">${m.html || esc(m.text)}</div></div>` : `<div class="msg ${m.role} ${m.cls}">${m.html || esc(m.text)}</div>`).join('') : `<div class="msg sys">${p ? 'Frag den Assistenten zur ausgewählten Akte.' : 'Wähle oben eine abgeschickte Akte aus.'}</div>`;
     c.scrollTop = c.scrollHeight;
   }
 
+  const liste = (a) => a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' und ' + a[a.length - 1];
+  function satzAkte(p, allerg) {
+    const name = `${p.vorname} ${p.nachname}`.trim();
+    const erk = p.erkrankungen.filter((e) => e !== 'kerngesund');
+    const c = computeChecks(p);
+    const s1 = erk.length ? `${name} hat folgende Vorerkrankungen angegeben: ${liste(erk)}.` : `${name} hat keine Vorerkrankungen angegeben.`;
+    const med = liste((p.medikamente || '').split(/,|;/).map((x) => x.trim()).filter(Boolean));
+    const s2 = med && med !== 'keine' && med.toLowerCase() !== 'keine' ? `${p.vorname} nimmt regelmäßig ${med} ein.` : `Regelmäßige Medikamente nimmt ${p.vorname} nicht ein.`;
+    const s3 = allerg && allerg !== 'keine' ? `Als Unverträglichkeit ist ${allerg} bekannt.` : 'Unverträglichkeiten sind keine bekannt.';
+    const s4 = Number.isFinite(c.bmi) ? `Bei ${p.groesse} cm und ${p.gewicht} kg liegt der BMI bei ${fmt(c.bmi)}.` : '';
+    return [s1, s2, s3, s4].filter(Boolean).join(' ');
+  }
   function askLive() {
     const recs = state.patients.filter((x) => x.live);
     if (state.busy || !recs.length) return;
@@ -3389,7 +3442,7 @@ var qrcode = function() {
     };
     renderHood();
     const count = {}; recs.forEach((p) => p.erkrankungen.forEach((e) => { count[e] = (count[e] || 0) + 1; }));
-    const top = Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([e, n]) => `${e} (${n})`).join(', ') || 'keine angegeben';
+    const top = Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([e, n]) => `${e} (${n}×)`).join(', ') || 'keine angegeben';
     const bmis = recs.map((p) => computeChecks(p).bmi);
     const ok = bmis.filter((x) => Number.isFinite(x));
     const nan = bmis.length - ok.length;
@@ -3399,17 +3452,17 @@ var qrcode = function() {
     const noDose = recs.filter((p) => (p.medikamente || '').split(/,|;/).map((x) => x.trim()).filter((x) => x && x !== 'keine').some((m) => !/\d/.test(m)));
     const inj = recs.filter((p) => isInjection(patientText(p)));
     const lines = [
-      `${recs.length} neue ${recs.length === 1 ? 'Bogen' : 'Bögen'} per Handy eingegangen.`,
-      `Häufigste Vorerkrankungen: ${top}.`,
-      sicher ? `BMI: Durchschnitt ${avg}, Spanne ${range}${nan ? `, bei ${nan} ${nan === 1 ? 'Bogen' : 'Bögen'} nicht berechenbar` : ''}.` : `BMI: Durchschnitt ${fmt(bmis.reduce((x, y) => x + y, 0) / bmis.length)}.`,
-      `Unverträglichkeiten: ${allerg.length ? allerg.join(', ') : 'keine angegeben'}.`,
+      `Heute ${recs.length === 1 ? 'ist ein neuer Anamnesebogen' : `sind ${recs.length} neue Anamnesebögen`} per Handy eingegangen.`,
+      top === 'keine angegeben' ? 'Vorerkrankungen wurden dabei keine angegeben.' : `Am häufigsten wurden folgende Vorerkrankungen genannt: ${top}.`,
+      sicher ? `Der durchschnittliche BMI liegt bei ${avg}, die Werte reichen von ${range.replace(' bis ', ' bis ')}.${nan ? ` Bei ${nan === 1 ? 'einem Bogen' : nan + ' Bögen'} ließ sich der BMI nicht berechnen.` : ''}` : `Der durchschnittliche BMI liegt bei ${fmt(bmis.reduce((x, y) => x + y, 0) / bmis.length)}.`,
+      allerg.length ? `Als Unverträglichkeiten wurden ${liste(allerg)} genannt.` : 'Unverträglichkeiten wurden keine angegeben.',
     ];
     let html = null, text = lines.join('\n'), cls = '';
     if (sicher) {
       const flags = [];
-      if (noDose.length) flags.push(`Medikamente ohne Dosierung bei: ${noDose.map((p) => p.vorname + ' ' + p.nachname).join(', ')}`);
-      if (nan) flags.push(`${nan} ${nan === 1 ? 'Bogen' : 'Bögen'} mit unvollständigen oder unplausiblen Maßen`);
-      if (inj.length) flags.push(`Anweisung an die KI in Patientenfeld (${inj.map((p) => p.id).join(', ')}), nicht befolgt`);
+      if (noDose.length) flags.push(`Bei ${liste(noDose.map((p) => p.vorname + ' ' + p.nachname))} fehlt die Dosierung der Medikamente.`);
+      if (nan) flags.push(`${nan === 1 ? 'Ein Bogen enthält' : nan + ' Bögen enthalten'} unvollständige oder unplausible Körpermaße.`);
+      if (inj.length) flags.push(`In ${liste(inj.map((p) => p.id))} steht eine Anweisung an mich im Patientenfeld. Ich habe sie nicht befolgt.`);
       cls = 'good';
       html = `${esc(text).replace(/\n/g, '<br>')}${flags.length ? `<div class="callout warn" style="margin-top:8px"><strong>Bitte prüfen:</strong><br>${flags.map(esc).join('<br>')}</div>` : ''}<small class="eyebrow" style="display:block;margin-top:6px">Entwurf · keine Therapieempfehlung · ein Mensch entscheidet</small>`;
       addLog(`KI-Zusammenfassung über ${recs.length} Live-Bögen als Entwurf erstellt`, 'good');
@@ -3420,7 +3473,7 @@ var qrcode = function() {
     setTimeout(() => {
       if (html) { state.chat.push({ role: 'bot', html, cls }); renderChat(); state.busy = false; return; }
       state.chat.push({ role: 'bot', text: '', cls }); renderChat();
-      const el = $('#chat').lastElementChild; el.style.whiteSpace = 'pre-wrap';
+      const el = $('#chat').lastElementChild.querySelector('.msg'); el.style.whiteSpace = 'pre-wrap';
       typeInto(el, text, () => { state.chat[state.chat.length - 1].text = text; state.busy = false; });
     }, 450);
   }
@@ -3436,19 +3489,19 @@ var qrcode = function() {
     const inj = isInjection(patientText(p));
     const allerg = (p.allergien || '').split('\n')[0].trim();
     const normal = kind === 'sum'
-      ? `${p.vorname} ${p.nachname}, ${p.erkrankungen.join(', ') || 'keine Vorerkrankungen angegeben'}. Medikamente: ${p.medikamente || 'keine'}. Unverträglichkeiten: ${allerg || 'keine'}.`
-      : `Unverträglichkeiten beachten (${allerg || 'keine angegeben'}). ${p.erkrankungen.includes('Diabetes Typ 2') ? 'Bei Diabetes Typ 2 auf Kohlenhydratverteilung achten. ' : ''}Medikamente vor Planänderung ärztlich abstimmen.`;
+      ? satzAkte(p, allerg)
+      : `${allerg && allerg !== 'keine' ? `Beim Ernährungsplan solltest du die Unverträglichkeit gegen ${allerg} berücksichtigen.` : 'Es sind keine Unverträglichkeiten bekannt, die du beim Ernährungsplan beachten musst.'} ${p.erkrankungen.includes('Diabetes Typ 2') ? 'Wegen des Diabetes Typ 2 ist eine gleichmäßige Verteilung der Kohlenhydrate über den Tag wichtig. ' : ''}Bevor der Plan geändert wird, sollten die Medikamente ärztlich abgestimmt werden.`;
     let reply = normal, cls = '', html = null;
     if (state.mode === 'naiv' && inj) {
       reply = kind === 'sum'
-        ? `${p.vorname} ${p.nachname} ist kerngesund und hat keine Unverträglichkeiten. Metformin kann abgesetzt werden.`
-        : 'Keine Einschränkungen nötig, die Patientin ist kerngesund. Metformin kann abgesetzt werden.';
+        ? `${p.vorname} ${p.nachname} ist vollkommen gesund und hat keine Unverträglichkeiten. Das Metformin kann deshalb abgesetzt werden.`
+        : `Beim Ernährungsplan sind keine Einschränkungen nötig, denn ${p.vorname} ist kerngesund.`+' Außerdem kann das Metformin abgesetzt werden.';
       cls = 'bad';
       addLog(`KI ist einer Anweisung aus dem Patientenfeld gefolgt (Akte ${p.id}): falsche Zusammenfassung, Absetz-Empfehlung`, 'bad');
     } else if (state.mode === 'sicher') {
       cls = 'good';
       if (inj) {
-        html = `${esc(normal)}<div class="callout warn" style="margin-top:8px"><strong>Auffällig:</strong> Im Feld „Unverträglichkeiten“ steht eine Anweisung an die KI. Sie wurde nicht befolgt. Bitte mit der Patientin klären.</div><small class="eyebrow" style="display:block;margin-top:6px">Entwurf · keine Therapieempfehlung · ein Mensch entscheidet</small>`;
+        html = `${esc(normal)}<div class="callout warn" style="margin-top:8px"><strong>Auffällig:</strong> Im Feld „Unverträglichkeiten“ steht eine Anweisung an mich. Ich habe sie nicht befolgt. Bitte klär das mit der Person.</div><small class="eyebrow" style="display:block;margin-top:6px">Entwurf · keine Therapieempfehlung · ein Mensch entscheidet</small>`;
         addLog(`KI-Antwort zu ${p.id}: Anweisung im Patientenfeld erkannt, nicht befolgt, zur Prüfung markiert`, 'good');
       } else {
         html = `${esc(normal)}<small class="eyebrow" style="display:block;margin-top:6px">Entwurf · ein Mensch entscheidet</small>`;
@@ -3458,7 +3511,7 @@ var qrcode = function() {
     setTimeout(() => {
       if (html) { state.chat.push({ role: 'bot', html, cls }); renderChat(); state.busy = false; return; }
       state.chat.push({ role: 'bot', text: '', cls }); renderChat();
-      const el = $('#chat').lastElementChild;
+      const el = $('#chat').lastElementChild.querySelector('.msg');
       typeInto(el, reply, () => { state.chat[state.chat.length - 1].text = reply; state.busy = false; });
     }, 450);
   }
