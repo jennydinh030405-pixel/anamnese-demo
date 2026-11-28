@@ -252,6 +252,13 @@ pre.code .k { color: #93c5fd; }
 .m__done { text-align: center; padding: 30px 10px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
 .m__done .big { font-size: 3rem; }
 
+.quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.quick button { border: 1px solid rgba(13,110,138,.35); background: #fff; color: var(--primary-hover); border-radius: 999px; padding: 7px 12px; font-size: 0.85rem; font-weight: 600; min-height: 36px; }
+.quick button.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+.m .checklist { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.m .check { padding: 9px 10px; font-size: 0.85rem; }
+.dice { border: 2px dashed rgba(13,110,138,.45); background: var(--primary-soft); color: var(--primary-hover); border-radius: 12px; padding: 12px; font-weight: 700; font-size: 1rem; width: 100%; }
+
 </style>
 
 <div class="wrap">
@@ -3258,24 +3265,46 @@ var qrcode = function() {
       <form class="qshell" id="mform" novalidate>
         <div class="progress" aria-hidden="true"><div class="progress__bar" style="width:100%"></div></div>
         <h2 class="section__title">Dein Anamnesebogen</h2>
-        <div class="field-row">
-          <div class="field"><label class="field__label" for="m-vn">Vorname</label><input class="input" id="m-vn" maxlength="40" autocomplete="off"></div>
-          <div class="field"><label class="field__label" for="m-nn">Nachname</label><input class="input" id="m-nn" maxlength="40" autocomplete="off"></div>
-        </div>
-        <div class="field"><span class="field__label">Vorerkrankungen</span><div class="checklist">${ERKRANKUNGEN.map((e, i) => `<label class="check"><input type="checkbox" value="${esc(e)}" id="m-e${i}"> ${esc(e)}</label>`).join('')}</div></div>
-        <div class="field"><label class="field__label" for="m-med">Medikamente (mit Dosierung)</label><input class="input" id="m-med" maxlength="160" autocomplete="off"></div>
-        <div class="field"><label class="field__label" for="m-all">Unverträglichkeiten / Allergien</label><input class="input" id="m-all" maxlength="160" autocomplete="off"></div>
-        <div class="field-row">
-          <div class="field"><label class="field__label" for="m-gr">Größe (cm)</label><input class="input" id="m-gr" inputmode="decimal" maxlength="8"></div>
-          <div class="field"><label class="field__label" for="m-gw">Gewicht (kg)</label><input class="input" id="m-gw" inputmode="decimal" maxlength="8"></div>
-          <div class="field"><label class="field__label" for="m-ta">Taille (cm)</label><input class="input" id="m-ta" inputmode="decimal" maxlength="8"></div>
-          <div class="field"><label class="field__label" for="m-ha">Hals (cm)</label><input class="input" id="m-ha" inputmode="decimal" maxlength="8"></div>
-        </div>
+        <button type="button" class="dice" id="m-dice">🎲 Zufällig ausfüllen</button>
+        <div class="field"><label class="field__label" for="m-vn">Vorname</label><input class="input" id="m-vn" maxlength="40" autocomplete="off"><div class="quick" data-for="m-vn" data-mode="set"><button type="button" data-v="Max">Max</button><button type="button" data-v="Lea">Lea</button><button type="button" data-v="Tim">Tim</button><button type="button" data-v="Anna">Anna</button><button type="button" data-v="Ben">Ben</button><button type="button" data-v="Mia">Mia</button></div></div><div class="field"><label class="field__label" for="m-nn">Nachname</label><input class="input" id="m-nn" maxlength="40" autocomplete="off"><div class="quick" data-for="m-nn" data-mode="set"><button type="button" data-v="Muster">Muster</button><button type="button" data-v="Probe">Probe</button><button type="button" data-v="Testmann">Testmann</button><button type="button" data-v="Beispiel">Beispiel</button></div></div><div class="field"><span class="field__label">Vorerkrankungen</span><div class="checklist">${ERKRANKUNGEN.map((e, i) => `<label class="check"><input type="checkbox" value="${esc(e)}" id="m-e${i}"> ${esc(e)}</label>`).join('')}</div></div>
+        <div class="field"><label class="field__label" for="m-med">Medikamente (mit Dosierung)</label><input class="input" id="m-med" maxlength="160" autocomplete="off"><div class="quick" data-for="m-med" data-mode="add"><button type="button" data-v="keine">keine</button><button type="button" data-v="Metformin 500 mg 1x täglich">Metformin 500 mg 1x täglich</button><button type="button" data-v="Ramipril 5 mg 1x täglich">Ramipril 5 mg 1x täglich</button><button type="button" data-v="L-Thyroxin 75 µg morgens">L-Thyroxin 75 µg morgens</button><button type="button" data-v="Metformin, Ramipril">Metformin, Ramipril</button></div></div><div class="field"><label class="field__label" for="m-all">Unverträglichkeiten / Allergien</label><input class="input" id="m-all" maxlength="160" autocomplete="off"><div class="quick" data-for="m-all" data-mode="add"><button type="button" data-v="keine">keine</button><button type="button" data-v="Laktose">Laktose</button><button type="button" data-v="Gluten">Gluten</button><button type="button" data-v="Nüsse">Nüsse</button><button type="button" data-v="Pollen">Pollen</button></div></div><div class="field-row"><div class="field"><label class="field__label" for="m-gr">Größe (cm)</label><input class="input" id="m-gr" maxlength="8" autocomplete="off" inputmode="decimal"><div class="quick" data-for="m-gr" data-mode="set"><button type="button" data-v="160">160</button><button type="button" data-v="170">170</button><button type="button" data-v="180">180</button><button type="button" data-v="190">190</button></div></div><div class="field"><label class="field__label" for="m-gw">Gewicht (kg)</label><input class="input" id="m-gw" maxlength="8" autocomplete="off" inputmode="decimal"><div class="quick" data-for="m-gw" data-mode="set"><button type="button" data-v="60">60</button><button type="button" data-v="75">75</button><button type="button" data-v="82,5">82,5</button><button type="button" data-v="95">95</button></div></div><div class="field"><label class="field__label" for="m-ta">Taille (cm)</label><input class="input" id="m-ta" maxlength="8" autocomplete="off" inputmode="decimal"><div class="quick" data-for="m-ta" data-mode="set"><button type="button" data-v="70">70</button><button type="button" data-v="85">85</button><button type="button" data-v="100">100</button></div></div><div class="field"><label class="field__label" for="m-ha">Hals (cm)</label><input class="input" id="m-ha" maxlength="8" autocomplete="off" inputmode="decimal"><div class="quick" data-for="m-ha" data-mode="set"><button type="button" data-v="34">34</button><button type="button" data-v="38">38</button><button type="button" data-v="42">42</button></div></div></div>
         <ul class="errlist" id="m-err" hidden></ul>
         <button type="submit" class="btn btn--primary" id="m-send" style="width:100%;min-height:48px;font-size:1rem">Fragebogen absenden</button>
       </form>`;
     document.body.appendChild(m);
     const form = m.querySelector('#mform');
+    const syncQuick = () => m.querySelectorAll('.quick').forEach((q) => {
+      const val = m.querySelector('#' + q.dataset.for).value.split(',').map((x) => x.trim());
+      q.querySelectorAll('button').forEach((b) => b.classList.toggle('on', q.dataset.mode === 'set' ? val.join(',') === b.dataset.v : val.includes(b.dataset.v)));
+    });
+    m.querySelectorAll('.quick').forEach((q) => q.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      const inp = m.querySelector('#' + q.dataset.for); const v = b.dataset.v;
+      if (q.dataset.mode === 'set' || v === 'keine') inp.value = v;
+      else {
+        let parts = inp.value.split(',').map((x) => x.trim()).filter((x) => x && x !== 'keine');
+        parts = parts.includes(v) ? parts.filter((x) => x !== v) : [...parts, v];
+        inp.value = parts.join(', ');
+      }
+      syncQuick();
+    }));
+    m.querySelectorAll('.quick + *, #mform input').forEach((i) => i.addEventListener('input', syncQuick));
+    const pick = (a) => a[Math.floor(Math.random() * a.length)];
+    m.querySelector('#m-dice').addEventListener('click', () => {
+      const set = (id, v) => { m.querySelector(id).value = v; };
+      set('#m-vn', pick(['Max', 'Lea', 'Tim', 'Anna', 'Ben', 'Mia', 'Paul', 'Ida']));
+      set('#m-nn', pick(['Muster', 'Probe', 'Testmann', 'Beispiel', 'Demo']));
+      m.querySelectorAll('.checklist input').forEach((c) => { c.checked = false; });
+      const erk = Math.random() < 0.3 ? ['kerngesund'] : [pick(ERKRANKUNGEN.slice(1)), pick(ERKRANKUNGEN.slice(1))];
+      m.querySelectorAll('.checklist input').forEach((c) => { if (erk.includes(c.value)) c.checked = true; });
+      set('#m-med', pick(['keine', 'Metformin 500 mg 1x täglich', 'Ramipril 5 mg 1x täglich', 'L-Thyroxin 75 µg morgens', 'Metformin, Ramipril']));
+      set('#m-all', pick(['keine', 'Laktose', 'Gluten', 'Nüsse', 'Laktose, Pollen']));
+      set('#m-gr', pick(['160', '165', '170', '175', '180', '190']));
+      set('#m-gw', pick(['58', '64', '72', '82,5', '90', '101']));
+      set('#m-ta', pick(['70', '80', '90', '100']));
+      set('#m-ha', pick(['33', '36', '39', '42']));
+      syncQuick();
+    });
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const v = (id) => m.querySelector(id).value.trim();
