@@ -483,6 +483,42 @@ nav[aria-label^="Praxis"] .navbtn:nth-child(1){--ic:var(--i-users)}nav[aria-labe
 [data-theme="dark"] .ocean .w1 path{fill:#163f63}[data-theme="dark"] .ocean .w2 path{fill:#0f3152}[data-theme="dark"] .ocean .w3 path{fill:#08213a}
 @media (prefers-reduced-motion: reduce) { .ocean svg { animation: none !important; } }
 
+/* ================= BMI-Diagramm ================= */
+.ptitle.i-bmi{--ic:var(--i-chart)}
+#bmichart svg { width: 100%; height: auto; display: block; overflow: visible; }
+#bmichart .lbl { font-size: 12px; fill: var(--text-muted); font-family: var(--font); }
+#bmichart .val { font-size: 15px; font-weight: 600; fill: var(--text-heading); font-family: var(--font); }
+#bmichart .rng { font-size: 10.5px; fill: var(--text-muted); font-family: var(--font); letter-spacing: .04em; }
+#bmichart .grid { stroke: var(--border); }
+#bmichart .bar { transition: height .5s ease, y .5s ease; }
+#bmichart .you { font-size: 11px; font-weight: 600; fill: var(--primary); font-family: var(--font); }
+.bmi-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 0.78rem; color: var(--text-muted); margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.bmi-legend b { color: var(--text-heading); font-weight: 500; }
+
+/* ================= BMI-Diagramm ================= */
+.bmi { background: var(--surface-2); border-radius: var(--radius-sm); padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 14px; }
+.bmi__top { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.bmi__val { background: var(--surface); border-radius: var(--radius-sm); padding: 10px 12px; text-align: center; }
+.bmi__val span { display: block; font-size: 0.66rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); }
+.bmi__val b { display: block; font-size: 1.35rem; font-weight: 500; color: var(--text-heading); margin-top: 2px; }
+.bmi__val b small { font-size: 0.75rem; color: var(--text-muted); font-weight: 400; margin-left: 2px; }
+.bmi__val.main b { color: var(--zone, var(--primary)); }
+.bmi__val.main { box-shadow: inset 0 -3px 0 var(--zone, var(--primary)); }
+.bmi__eq { text-align: center; font-size: 0.8rem; color: var(--text-muted); font-family: var(--mono); }
+.bmi__scale { position: relative; padding-top: 30px; }
+.bmi__bar { display: flex; height: 14px; border-radius: 999px; overflow: hidden; }
+.bmi__bar i { display: block; height: 100%; }
+.bmi__ticks { position: relative; height: 18px; margin-top: 5px; font-size: 0.68rem; color: var(--text-muted); }
+.bmi__ticks span { position: absolute; transform: translateX(-50%); }
+.bmi__zones { display: flex; font-size: 0.68rem; color: var(--text-muted); text-align: center; }
+.bmi__zones span { display: block; }
+.bmi__pin { position: absolute; top: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; transition: left .5s ease; }
+.bmi__pin b { font-size: 0.78rem; font-weight: 600; color: #fff; background: var(--zone, var(--primary)); padding: 2px 8px; border-radius: 3px; white-space: nowrap; }
+.bmi__pin::after { content: ""; width: 3px; height: 22px; background: var(--text-heading); border-radius: 2px; margin-top: 2px; }
+.bmi__note { font-size: 0.82rem; color: var(--text); }
+.bmi__note strong { color: var(--zone, var(--primary)); font-weight: 600; }
+.bmi__nan { text-align: center; padding: 12px; color: var(--danger); font-weight: 600; font-size: 0.9rem; }
+
 </style>
 <script>
 (function () {
@@ -630,6 +666,10 @@ nav[aria-label^="Praxis"] .navbtn:nth-child(1){--ic:var(--i-users)}nav[aria-labe
               <tbody id="plist"></tbody>
             </table>
           </div>
+        </div>
+        <div class="panel" id="bmipanel">
+          <div class="panel__head"><h3 class="panel__title"><span class="ptitle i-bmi"></span>BMI-Verteilung</h3><p class="eyebrow" id="bmicount"></p></div>
+          <div id="bmichart"></div>
         </div>
         <div class="panel" id="detail"></div>
         <div class="panel">
@@ -3146,6 +3186,44 @@ var qrcode = function() {
   $('#qform').addEventListener('change', draft);
 
   // ---------- Praxis ----------
+
+  // ---------- BMI-Diagramm ----------
+  const BMI_CATS = [
+    { k: 'unter', l: 'Untergewicht', r: '< 18,5', c: '#7cc4e8', t: (b) => b < 18.5 },
+    { k: 'normal', l: 'Normalgewicht', r: '18,5–24,9', c: '#3fb37f', t: (b) => b >= 18.5 && b < 25 },
+    { k: 'ueber', l: 'Übergewicht', r: '25–29,9', c: '#f0b75a', t: (b) => b >= 25 && b < 30 },
+    { k: 'adip', l: 'Adipositas', r: '≥ 30', c: '#e0645a', t: (b) => b >= 30 },
+    { k: 'nan', l: 'nicht berechenbar', r: 'NaN', c: '#94a3b8', t: (b) => !Number.isFinite(b) },
+  ];
+  function renderBmiChart() {
+    const box = $('#bmichart'); if (!box) return;
+    const pts = state.patients.filter((p) => p.status === 'abgeschickt');
+    const sel = pts.find((p) => p.id === state.selected);
+    const bmiOf = (p) => computeChecks(p).bmi;
+    const cats = BMI_CATS.filter((c) => c.k !== 'nan' || pts.some((p) => !Number.isFinite(bmiOf(p))));
+    const counts = cats.map((c) => pts.filter((p) => c.t(bmiOf(p))).length);
+    const max = Math.max(1, ...counts);
+    const W = 640, H = 230, top = 26, base = 180, bw = 70, gap = (W - cats.length * bw) / (cats.length + 1);
+    const selCat = sel ? cats.findIndex((c) => c.t(bmiOf(sel))) : -1;
+    let g = '';
+    [0.5, 1].forEach((f) => { const y = base - (base - top) * f; g += `<line class="grid" x1="0" x2="${W}" y1="${y}" y2="${y}" stroke-dasharray="3 5"/>`; });
+    g += `<line class="grid" x1="0" x2="${W}" y1="${base}" y2="${base}"/>`;
+    cats.forEach((c, i) => {
+      const x = gap + i * (bw + gap), h = (base - top) * (counts[i] / max), y = base - h;
+      const isSel = i === selCat;
+      g += `<rect class="bar" x="${x}" y="${y}" width="${bw}" height="${Math.max(h, 2)}" rx="3" fill="${c.c}" opacity="${selCat < 0 || isSel ? 1 : 0.55}"${isSel ? ' stroke="var(--primary)" stroke-width="3"' : ''}/>`;
+      g += `<text class="val" x="${x + bw / 2}" y="${y - 7}" text-anchor="middle">${counts[i]}</text>`;
+      g += `<text class="lbl" x="${x + bw / 2}" y="${base + 18}" text-anchor="middle">${esc(c.l)}</text>`;
+      g += `<text class="rng" x="${x + bw / 2}" y="${base + 34}" text-anchor="middle">${esc(c.r)}</text>`;
+      if (isSel) g += `<text class="you" x="${x + bw / 2}" y="${top - 10}" text-anchor="middle">▼ ${esc(sel.vorname)} (${fmt(bmiOf(sel))})</text>`;
+    });
+    const ok = pts.map(bmiOf).filter(Number.isFinite);
+    const avg = ok.length ? fmt(ok.reduce((a, b) => a + b, 0) / ok.length) : '–';
+    const live = pts.filter((p) => p.live).length;
+    box.innerHTML = `<svg viewBox="0 -14 ${W} ${H}" role="img" aria-label="BMI-Verteilung der abgeschickten Bögen">${g}</svg>
+      <div class="bmi-legend"><span>Durchschnitt <b>${avg}</b></span><span>Bögen <b>${pts.length}</b></span>${live ? `<span>davon live per Handy <b>${live}</b></span>` : ''}<span>Klassen nach WHO</span></div>`;
+    $('#bmicount').textContent = `${pts.length} Bögen`;
+  }
   function renderPraxis() {
     const sicher = state.mode === 'sicher';
     const visible = sicher ? state.patients : state.patients.filter((p) => p.status === 'abgeschickt');
@@ -3166,9 +3244,46 @@ var qrcode = function() {
       return `<tr data-id="${p.id}" class="${p.id === state.selected ? 'sel' : ''}"><td>${esc(p.id)}</td><td>${esc(p.vorname)} ${esc(p.nachname)}</td><td>${fmtDate(p.datum)}</td><td>${b === 'NaN' ? '<span class="badge badge--bad">NaN</span>' : b}</td><td>${erk}</td><td>${status}</td></tr>`;
     }).join('');
     renderDetail();
+    renderBmiChart();
   }
   $('#plist').addEventListener('click', (e) => { const tr = e.target.closest('tr'); if (!tr) return; state.selected = tr.dataset.id; state.chat = []; state.prompt = null; renderPraxis(); renderChat(); renderHood(); });
 
+
+  // ---------- BMI-Diagramm für die ausgewählte Person ----------
+  const BMI_ZONES = [
+    { from: 15, to: 18.5, name: 'Untergewicht', col: '#5aa9e6' },
+    { from: 18.5, to: 25, name: 'Normalgewicht', col: '#2fae7e' },
+    { from: 25, to: 30, name: 'Übergewicht', col: '#e5a93b' },
+    { from: 30, to: 40, name: 'Adipositas', col: '#d9534f' },
+  ];
+  function bmiChart(p, c) {
+    const lo = 15, hi = 40, pos = (v) => Math.min(100, Math.max(0, ((v - lo) / (hi - lo)) * 100));
+    const ok = Number.isFinite(c.bmi);
+    const zone = ok ? (BMI_ZONES.find((z) => c.bmi < z.to) || BMI_ZONES[BMI_ZONES.length - 1]) : null;
+    const zcol = zone ? zone.col : 'var(--danger)';
+    const h = num(p.groesse) / 100;
+    const range = Number.isFinite(h) && h > 0 ? `${fmt(18.5 * h * h, 0)}–${fmt(24.9 * h * h, 0)} kg` : '–';
+    const bar = BMI_ZONES.map((z) => `<i style="width:${pos(z.to) - pos(z.from)}%;background:${z.col}"></i>`).join('');
+    const zones = BMI_ZONES.map((z) => `<span style="width:${pos(z.to) - pos(z.from)}%">${z.name}</span>`).join('');
+    const ticks = [18.5, 25, 30].map((t) => `<span style="left:${pos(t)}%">${fmt(t, t % 1 ? 1 : 0)}</span>`).join('');
+    return `<div class="bmi" style="--zone:${zcol}">
+      <p class="eyebrow" style="margin:0">BMI-Diagramm</p>
+      <div class="bmi__top">
+        <div class="bmi__val"><span>Körpergröße</span><b>${esc(p.groesse || '–')}<small>cm</small></b></div>
+        <div class="bmi__val"><span>Gewicht</span><b>${esc(p.gewicht || '–')}<small>kg</small></b></div>
+        <div class="bmi__val main"><span>BMI</span><b>${fmt(c.bmi)}</b></div>
+      </div>
+      <div class="bmi__eq">BMI = ${esc(p.gewicht || '?')} kg ÷ (${Number.isFinite(h) ? fmt(h, 2) : '?'} m)² = ${fmt(c.bmi)}</div>
+      ${ok ? `<div class="bmi__scale">
+          <div class="bmi__pin" style="left:${pos(c.bmi)}%"><b>${fmt(c.bmi)}</b></div>
+          <div class="bmi__bar">${bar}</div>
+          <div class="bmi__ticks">${ticks}</div>
+          <div class="bmi__zones">${zones}</div>
+        </div>
+        <div class="bmi__note">Einordnung: <strong>${zone.name}</strong> · Normalgewicht bei ${esc(p.groesse)} cm: ${range}</div>`
+      : `<div class="bmi__nan">BMI nicht berechenbar: Größe oder Gewicht fehlt oder ist ungültig${/,/.test(p.gewicht + p.groesse) ? ' (Komma statt Punkt)' : ''}.</div>`}
+    </div>`;
+  }
   function renderDetail() {
     const p = state.patients.find((x) => x.id === state.selected);
     const el = $('#detail');
@@ -3192,6 +3307,7 @@ var qrcode = function() {
       </div>
       <p class="eyebrow">Stoffwechsel-Check${sicher ? ' · automatisch berechnet, PDF in der Akte' : ''}</p>
       ${metricHtml}
+      ${bmiChart(p, c)}
       ${!sicher && !c.complete ? '<div class="callout bad">Maße unvollständig oder mit Komma eingegeben. Der Check rechnet trotzdem und zeigt NaN.</div>' : ''}
       <dl class="dl">
         <div class="dl__row"><dt>Vorerkrankungen</dt><dd>${p.erkrankungen.map((e) => `<span class="badge">${esc(e)}</span>`).join('') || '–'}</dd></div>
