@@ -3799,10 +3799,10 @@ var qrcode = function() {
       m.querySelectorAll('.checklist input').forEach((c) => { c.checked = false; });
       const erk = Math.random() < 0.3 ? ['kerngesund'] : [pick(ERKRANKUNGEN.slice(1)), pick(ERKRANKUNGEN.slice(1))];
       m.querySelectorAll('.checklist input').forEach((c) => { if (erk.includes(c.value)) c.checked = true; });
-      set('#m-med', pick(['keine', 'Metformin 500 mg 1x täglich', 'Ramipril 5 mg 1x täglich', 'L-Thyroxin 75 µg morgens', 'Metformin, Ramipril']));
+      set('#m-med', pick(['keine', 'Metformin 500 mg 1x täglich', 'Ramipril 5 mg 1x täglich', 'L-Thyroxin 75 µg morgens', 'Metformin 500 mg 1x täglich, Ramipril 5 mg 1x täglich']));
       set('#m-all', pick(['keine', 'Laktose', 'Gluten', 'Nüsse', 'Laktose, Pollen']));
       set('#m-gr', pick(['160', '165', '170', '175', '180', '190']));
-      set('#m-gw', pick(['58', '64', '72', '82,5', '90', '101']));
+      set('#m-gw', pick(['58', '64', '72', '83', '90', '101']));
       set('#m-ta', pick(['70', '80', '90', '100']));
       set('#m-ha', pick(['33', '36', '39', '42']));
       syncQuick();
