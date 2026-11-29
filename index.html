@@ -545,6 +545,9 @@ nav[aria-label^="Praxis"] .navbtn:nth-child(1){--ic:var(--i-users)}nav[aria-labe
 @keyframes kdot { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { .kiki__bot, .k-eyes, .k-star, .dots span { animation: none !important; } }
 
+.livecount { font-size: 0.95rem; color: var(--text-heading); background: var(--surface-2, #f7f9fc); border-radius: 8px; padding: 8px 14px; }
+.livecount b { color: var(--accent-green); font-size: 1.15rem; }
+
 </style>
 <script>
 (function () {
@@ -593,7 +596,7 @@ nav[aria-label^="Praxis"] .navbtn:nth-child(1){--ic:var(--i-users)}nav[aria-labe
       </nav>
       <div class="app__body">
         <div class="banner" id="retbanner" hidden></div>
-        <form class="qshell" id="qform" novalidate>
+        <form class="qshell" id="qform" novalidate autocomplete="off">
           <div style="display:flex;flex-direction:column;gap:8px">
             <div class="progress" aria-hidden="true"><div class="progress__bar" id="progress"></div></div>
             <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><p class="eyebrow" id="steplabel"></p><span class="savehint" id="savehint"></span></div>
@@ -3589,11 +3592,12 @@ var qrcode = function() {
   }
   $('#mode-naiv').addEventListener('click', () => setMode('naiv'));
   $('#mode-sicher').addEventListener('click', () => setMode('sicher'));
+  // Alles zurücksetzen: Seite komplett neu laden (Formular, Akten, Live-Bögen, Handy-Zähler, Chat, Protokoll, QR-Kanal)
   $('#reset').addEventListener('click', () => {
-    state.patients = seedPatients(); state.selected = null; state.step = 0; state.submitted = false; state.sendCount = 0;
-    $('#f-medis').value = 'Metformin 1000 mg 2x täglich, Ramipril 5 mg 1x täglich'; $('#f-allerg').value = 'Laktose';
-    $('#f-gewicht').value = '82'; $('#f-hals').value = '35'; $('#f-consent').checked = false;
-    setMode(state.mode);
+    if (!confirm('Demo komplett zurücksetzen?\n\nAlle Live-Bögen, der Handy-Zähler, Chat und Eingaben werden gelöscht. Für neue Handys gibt es danach einen neuen QR-Code.')) return;
+    try { if (live.es) live.es.close(); } catch (e) {}
+    document.querySelectorAll('form').forEach((f) => { try { f.reset(); } catch (e) {} });
+    location.replace(location.pathname);
   });
 
 
@@ -3604,7 +3608,7 @@ var qrcode = function() {
   const params = new URLSearchParams(location.search);
   const handyTopic = params.get('handy');
   const clip = (v, n = 120) => String(v ?? '').slice(0, n);
-  const live = { topic: null, es: null, count: 0, feed: [], seen: new Set() };
+  const live = { topic: null, es: null, count: 0, feed: [], seen: new Set(), phones: new Set() };
 
   function pageUrl() { return location.href.split('?')[0].split('#')[0]; }
 
@@ -3625,14 +3629,22 @@ var qrcode = function() {
   function receive(raw) {
     let d; try { d = JSON.parse(raw); } catch (e) { return; }
     if (!d || d.app !== 'anamnese-demo') return;
+    const sid = typeof d.sid === 'string' ? d.sid.slice(0, 40) : '';
+    if (d.type === 'hello') { if (sid && !live.phones.has(sid)) { live.phones.add(sid); scheduleLiveRender(); } return; }
+    if (sid) live.phones.add(sid);
     const r = sanitizeRecord(d);
     live.count++;
     const id = 'L-' + String(live.count).padStart(3, '0');
     state.patients.unshift({ id, ...r, kost: 'Mischkost', aktiv: 'sitzend', stress: [0, 0, 0], status: 'abgeschickt', datum: new Date(), neu: true, dup: false, live: true });
     state.selected = id; state.chat = []; state.prompt = null;
-    live.feed.unshift({ t: now(), id, r });
+    live.feed.unshift({ t: now(), id, r }); if (live.feed.length > 50) live.feed.length = 50;
     addLog(`Live-Bogen ${id} von ${r.vorname} ${r.nachname} per Handy empfangen`, 'good');
-    renderPraxis(); renderChat(); renderHood(); renderFeed(); renderLivePill();
+    scheduleLiveRender();
+  }
+  let liveRenderT = null;
+  function scheduleLiveRender() {
+    if (liveRenderT) return;
+    liveRenderT = setTimeout(() => { liveRenderT = null; renderPraxis(); renderChat(); renderHood(); renderFeed(); renderLivePill(); }, 120);
   }
 
   function connect() {
@@ -3654,7 +3666,10 @@ var qrcode = function() {
 
   function renderLivePill() {
     const p = $('#livepill'); const b = $('#btn-live');
-    p.hidden = !live.es; p.textContent = `Live · ${live.count} ${live.count === 1 ? 'Bogen' : 'Bögen'} empfangen`;
+    const ph = live.phones.size;
+    p.hidden = !live.es; p.textContent = `Live · ${ph} ${ph === 1 ? 'Handy' : 'Handys'} verbunden · ${live.count} ${live.count === 1 ? 'Bogen' : 'Bögen'} empfangen`;
+    const lc = $('#livecount');
+    if (lc) lc.innerHTML = `<b>${ph}</b> ${ph === 1 ? 'Handy hat' : 'Handys haben'} den Bogen geöffnet · <b>${live.count}</b> ${live.count === 1 ? 'Bogen' : 'Bögen'} abgeschickt`;
     b.classList.toggle('on', !!live.es);
   }
 
@@ -3682,6 +3697,7 @@ var qrcode = function() {
           <span class="section__lead" style="margin:0">Bitte nur <strong>erfundene Daten</strong> eingeben.</span>
           <span class="qrurl">${esc(url)}</span>
           <span id="livestatus" class="status wait">Verbinde …</span>
+          <span id="livecount" class="livecount"></span>
         </div>
         <div class="feed">
           <p class="eyebrow">Was in der Datenbank ankommt</p>
@@ -3727,7 +3743,22 @@ var qrcode = function() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.overlay').forEach((o) => o.remove()); });
 
   // ---------- Handy-Modus: Seite wurde über den QR-Code geöffnet ----------
+  function handySid() {
+    let id = null;
+    try { id = sessionStorage.getItem('anamnese-sid'); } catch (e) {}
+    if (!id) { id = 'h' + Math.random().toString(36).slice(2, 12); try { sessionStorage.setItem('anamnese-sid', id); } catch (e) {} }
+    return id;
+  }
+  function sendHello(topic) {
+    let done = false;
+    try { done = sessionStorage.getItem('anamnese-hello-' + topic) === '1'; } catch (e) {}
+    if (done) return;
+    fetch(RELAY + encodeURIComponent(topic), { method: 'POST', body: JSON.stringify({ app: 'anamnese-demo', type: 'hello', sid: handySid() }) })
+      .then((r) => { if (r.ok) { try { sessionStorage.setItem('anamnese-hello-' + topic, '1'); } catch (e) {} } })
+      .catch(() => {});
+  }
   function renderHandy(topic) {
+    if (topic !== 'vorschau') sendHello(topic);
     const preview = topic === 'vorschau';
     document.querySelector('.wrap').hidden = true;
     const m = document.createElement('main'); m.className = 'm';
@@ -3779,7 +3810,7 @@ var qrcode = function() {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const v = (id) => m.querySelector(id).value.trim();
-      const data = { app: 'anamnese-demo', vorname: v('#m-vn'), nachname: v('#m-nn'), erkrankungen: [...m.querySelectorAll('.checklist input:checked')].map((c) => c.value),
+      const data = { app: 'anamnese-demo', sid: handySid(), vorname: v('#m-vn'), nachname: v('#m-nn'), erkrankungen: [...m.querySelectorAll('.checklist input:checked')].map((c) => c.value),
         medikamente: v('#m-med'), allergien: v('#m-all'), groesse: v('#m-gr'), gewicht: v('#m-gw'), taille: v('#m-ta'), hals: v('#m-ha') };
       const err = m.querySelector('#m-err');
       if (!data.vorname) { err.innerHTML = '<li>Bitte einen (erfundenen) Vornamen angeben.</li>'; err.hidden = false; return; }
