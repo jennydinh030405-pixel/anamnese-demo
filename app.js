@@ -603,7 +603,7 @@
   }
   // ---------- Alternative: Firebase Realtime Database ----------
   // Adresse der eigenen Datenbank aus der Firebase-Konsole (Realtime Database, oben im Datenbank-Tab).
-  const FIREBASE_URL = '';
+  const FIREBASE_URL = 'https://anamnese-demo-default-rtdb.europe-west1.firebasedatabase.app';
   const fbBase = () => FIREBASE_URL.replace(/\/+$/, '');
   const phoneServer = new URLSearchParams(location.search).get('srv') === 'fb' ? 'fb' : 'mqtt';
   async function publish(topic, obj) {
