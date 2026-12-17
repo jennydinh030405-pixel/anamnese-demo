@@ -571,9 +571,37 @@
 
 
   // ---------- Live per QR-Code (Handy → Beamer) ----------
-  // Übertragung über den öffentlichen Dienst ntfy.sh (kein Konto nötig).
+  // Übertragung über öffentliche MQTT-Broker per WebSocket (kein Konto nötig).
+  // ntfy.sh nimmt seit Kurzem keine Nachrichten mehr von fremden Webseiten an.
   // Nur erfundene Daten verwenden: Wer den Kanalnamen kennt, kann mitlesen.
-  const RELAY = 'https://ntfy.sh/';
+  const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+  const TOPIC_PREFIX = 'anamnese-demo/live/';
+  const newMid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  let pubClient = null;
+  function pubConnect() {
+    if (pubClient && pubClient.connected) return Promise.resolve(pubClient);
+    return new Promise((resolve, reject) => {
+      let i = 0;
+      const tryNext = () => {
+        if (i >= BROKERS.length) { reject(new Error('Kein Broker erreichbar')); return; }
+        const url = BROKERS[i++];
+        let settled = false;
+        const c = mqtt.connect(url, { connectTimeout: 6000, reconnectPeriod: 0, clean: true });
+        const fail = () => { if (settled) return; settled = true; try { c.end(true); } catch (e) {} tryNext(); };
+        c.on('connect', () => { if (settled) return; settled = true; pubClient = c; resolve(c); });
+        c.on('error', fail); c.on('close', fail);
+        setTimeout(fail, 7000);
+      };
+      tryNext();
+    });
+  }
+  async function publish(topic, obj) {
+    const c = await pubConnect();
+    await new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('Zeitüberschreitung')), 8000);
+      c.publish(TOPIC_PREFIX + topic, JSON.stringify({ ...obj, mid: newMid() }), { qos: 1 }, (err) => { clearTimeout(t); err ? reject(err) : resolve(); });
+    });
+  }
   const params = new URLSearchParams(location.search);
   const handyTopic = params.get('handy');
   const clip = (v, n = 120) => String(v ?? '').slice(0, n);
@@ -598,6 +626,7 @@
   function receive(raw) {
     let d; try { d = JSON.parse(raw); } catch (e) { return; }
     if (!d || d.app !== 'anamnese-demo') return;
+    if (d.mid) { if (live.seen.has(d.mid)) return; live.seen.add(d.mid); }
     const sid = typeof d.sid === 'string' ? d.sid.slice(0, 40) : '';
     if (d.type === 'hello') { if (sid && !live.phones.has(sid)) { live.phones.add(sid); scheduleLiveRender(); } return; }
     if (sid) live.phones.add(sid);
@@ -621,11 +650,14 @@
     if (!live.topic) live.topic = 'anamnese-demo-' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
     setStatus('wait', 'Verbinde …');
     try {
-      const es = new EventSource(RELAY + live.topic + '/sse');
-      es.onopen = () => setStatus('ok', 'Verbunden · wartet auf Handys');
-      es.onerror = () => setStatus('err', 'Verbindung unterbrochen · versuche erneut …');
-      es.onmessage = (ev) => { try { const m = JSON.parse(ev.data); if (m.event === 'message' && !live.seen.has(m.id)) { live.seen.add(m.id); receive(m.message); } } catch (e) {} };
-      live.es = es;
+      const clients = BROKERS.map((url) => {
+        const c = mqtt.connect(url, { connectTimeout: 8000, reconnectPeriod: 3000, clean: true });
+        c.on('connect', () => { c.subscribe(TOPIC_PREFIX + live.topic, { qos: 1 }); setStatus('ok', 'Verbunden · wartet auf Handys'); });
+        c.on('message', (t, payload) => { try { receive(payload.toString()); } catch (e) {} });
+        c.on('offline', () => { if (!clients.some((x) => x.connected)) setStatus('err', 'Verbindung unterbrochen · versuche erneut …'); });
+        return c;
+      });
+      live.es = { close: () => clients.forEach((c) => { try { c.end(true); } catch (e) {} }) };
     } catch (e) { setStatus('err', 'Live-Verbindung nicht möglich (kein Internet?)'); }
     renderLivePill();
   }
@@ -722,8 +754,8 @@
     let done = false;
     try { done = sessionStorage.getItem('anamnese-hello-' + topic) === '1'; } catch (e) {}
     if (done) return;
-    fetch(RELAY + encodeURIComponent(topic), { method: 'POST', body: JSON.stringify({ app: 'anamnese-demo', type: 'hello', sid: handySid() }) })
-      .then((r) => { if (r.ok) { try { sessionStorage.setItem('anamnese-hello-' + topic, '1'); } catch (e) {} } })
+    publish(topic, { app: 'anamnese-demo', type: 'hello', sid: handySid() })
+      .then(() => { try { sessionStorage.setItem('anamnese-hello-' + topic, '1'); } catch (e) {} })
       .catch(() => {});
   }
   function renderHandy(topic) {
@@ -789,25 +821,15 @@
       const btn = m.querySelector('#m-send'); btn.disabled = true; btn.textContent = 'Wird gesendet …';
       try {
         if (!preview) {
-          // ntfy.sh begrenzt Anfragen pro Netzwerk. Bei 429 oder Netzfehler kurz warten und erneut senden.
-          const waits = [0, 3000, 6000, 10000];
-          let res = null, lastErr = null;
-          for (let i = 0; i < waits.length; i++) {
-            if (waits[i]) { btn.textContent = 'Viele senden gerade … neuer Versuch'; await new Promise((r) => setTimeout(r, waits[i])); }
-            try {
-              res = await fetch(RELAY + encodeURIComponent(topic), { method: 'POST', body: JSON.stringify(data) });
-              if (res.ok) { lastErr = null; break; }
-              lastErr = new Error('HTTP ' + res.status);
-              if (res.status !== 429 && res.status < 500) break;
-            } catch (netErr) { lastErr = netErr; }
-          }
-          if (lastErr) throw lastErr;
+          // Bei Problemen einmal kurz warten und erneut senden.
+          try { await publish(topic, data); }
+          catch (first) { btn.textContent = 'Neuer Versuch …'; pubClient = null; await new Promise((r) => setTimeout(r, 2500)); await publish(topic, data); }
         }
         form.outerHTML = `<div class="m__done panel"><div class="big">✅</div><h2>Danke!</h2><p class="section__lead" style="margin:0">${preview ? 'Vorschau: In der echten Version würde der Bogen jetzt an die Praxis gesendet.' : 'Dein Bogen ist angekommen. Schau auf den Beamer.'}</p></div>`;
       } catch (ex) {
         btn.disabled = false; btn.textContent = 'Fragebogen absenden';
         const code = String(ex && ex.message || '');
-        const hint = code.includes('429') ? 'Der Übertragungsdienst ist gerade überlastet (zu viele Anfragen aus diesem Netz). Bitte WLAN aus, mobile Daten an und nochmal senden.' : 'Senden hat nicht geklappt. Bitte Internetverbindung prüfen und nochmal versuchen.';
+        const hint = 'Senden hat nicht geklappt. Bitte nochmal versuchen, oder kurz WLAN aus und mobile Daten an.';
         err.innerHTML = '<li>' + hint + (code ? ' (' + esc(code) + ')' : '') + '</li>'; err.hidden = false;
       }
     });
