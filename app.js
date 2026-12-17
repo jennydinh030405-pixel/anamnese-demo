@@ -574,7 +574,13 @@
   // Übertragung über öffentliche MQTT-Broker per WebSocket (kein Konto nötig).
   // ntfy.sh nimmt seit Kurzem keine Nachrichten mehr von fremden Webseiten an.
   // Nur erfundene Daten verwenden: Wer den Kanalnamen kennt, kann mitlesen.
-  const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+  // Erster Broker läuft über Port 443 (wie normale Webseiten), damit Uni-Firewalls ihn nicht blocken.
+  // Zugang public/public ist der offizielle öffentliche Testzugang von shiftr.io, kein Geheimnis.
+  const BROKERS = [
+    { url: 'wss://public.cloud.shiftr.io', username: 'public', password: 'public' },
+    { url: 'wss://broker.emqx.io:8084/mqtt' },
+    { url: 'wss://broker.hivemq.com:8884/mqtt' },
+  ];
   const TOPIC_PREFIX = 'anamnese-demo/live/';
   const newMid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   let pubClient = null;
@@ -584,9 +590,9 @@
       let i = 0;
       const tryNext = () => {
         if (i >= BROKERS.length) { reject(new Error('Kein Broker erreichbar')); return; }
-        const url = BROKERS[i++];
+        const b = BROKERS[i++];
         let settled = false;
-        const c = mqtt.connect(url, { connectTimeout: 6000, reconnectPeriod: 0, clean: true });
+        const c = mqtt.connect(b.url, { connectTimeout: 6000, reconnectPeriod: 0, clean: true, username: b.username, password: b.password });
         const fail = () => { if (settled) return; settled = true; try { c.end(true); } catch (e) {} tryNext(); };
         c.on('connect', () => { if (settled) return; settled = true; pubClient = c; resolve(c); });
         c.on('error', fail); c.on('close', fail);
@@ -650,8 +656,8 @@
     if (!live.topic) live.topic = 'anamnese-demo-' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
     setStatus('wait', 'Verbinde …');
     try {
-      const clients = BROKERS.map((url) => {
-        const c = mqtt.connect(url, { connectTimeout: 8000, reconnectPeriod: 3000, clean: true });
+      const clients = BROKERS.map((b) => {
+        const c = mqtt.connect(b.url, { connectTimeout: 8000, reconnectPeriod: 3000, clean: true, username: b.username, password: b.password });
         c.on('connect', () => { c.subscribe(TOPIC_PREFIX + live.topic, { qos: 1 }); setStatus('ok', 'Verbunden · wartet auf Handys'); });
         c.on('message', (t, payload) => { try { receive(payload.toString()); } catch (e) {} });
         c.on('offline', () => { if (!clients.some((x) => x.connected)) setStatus('err', 'Verbindung unterbrochen · versuche erneut …'); });
