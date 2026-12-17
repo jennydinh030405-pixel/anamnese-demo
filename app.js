@@ -601,7 +601,18 @@
       tryNext();
     });
   }
+  // ---------- Alternative: Firebase Realtime Database ----------
+  // Adresse der eigenen Datenbank aus der Firebase-Konsole (Realtime Database, oben im Datenbank-Tab).
+  const FIREBASE_URL = '';
+  const fbBase = () => FIREBASE_URL.replace(/\/+$/, '');
+  const phoneServer = new URLSearchParams(location.search).get('srv') === 'fb' ? 'fb' : 'mqtt';
   async function publish(topic, obj) {
+    if (phoneServer === 'fb') {
+      if (!FIREBASE_URL) throw new Error('Firebase-Adresse fehlt');
+      const res = await fetch(fbBase() + '/live/' + encodeURIComponent(topic) + '.json', { method: 'POST', body: JSON.stringify({ ...obj, mid: newMid() }) });
+      if (!res.ok) throw new Error('Firebase HTTP ' + res.status);
+      return;
+    }
     const c = await pubConnect();
     await new Promise((resolve, reject) => {
       const t = setTimeout(() => reject(new Error('Zeitüberschreitung')), 8000);
@@ -611,7 +622,9 @@
   const params = new URLSearchParams(location.search);
   const handyTopic = params.get('handy');
   const clip = (v, n = 120) => String(v ?? '').slice(0, n);
-  const live = { topic: null, es: null, count: 0, feed: [], seen: new Set(), phones: new Set() };
+  let savedServer = null; try { savedServer = localStorage.getItem('anamnese-server'); } catch (e) {}
+  const live = { topic: null, es: null, count: 0, feed: [], seen: new Set(), phones: new Set(), server: savedServer === 'fb' ? 'fb' : 'mqtt' };
+  const serverName = (s) => (s === 'fb' ? 'Firebase' : 'MQTT');
 
   function pageUrl() { return location.href.split('?')[0].split('#')[0]; }
 
@@ -655,6 +668,24 @@
     if (live.es) return;
     if (!live.topic) live.topic = 'anamnese-demo-' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
     setStatus('wait', 'Verbinde …');
+    if (live.server === 'fb') {
+      if (!FIREBASE_URL) { setStatus('err', 'Firebase-Adresse fehlt noch im Code'); renderLivePill(); return; }
+      try {
+        const es = new EventSource(fbBase() + '/live/' + encodeURIComponent(live.topic) + '.json');
+        const handle = (ev) => {
+          let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+          if (!m || m.data == null) return;
+          if (m.path === '/' && typeof m.data === 'object') Object.values(m.data).forEach((v) => { try { receive(JSON.stringify(v)); } catch (e) {} });
+          else if (typeof m.data === 'object') { try { receive(JSON.stringify(m.data)); } catch (e) {} }
+        };
+        es.addEventListener('put', handle); es.addEventListener('patch', handle);
+        es.onopen = () => setStatus('ok', 'Verbunden (Firebase) · wartet auf Handys');
+        es.onerror = () => setStatus('err', 'Firebase-Verbindung unterbrochen · versuche erneut …');
+        live.es = es;
+      } catch (e) { setStatus('err', 'Firebase nicht erreichbar'); }
+      renderLivePill();
+      return;
+    }
     try {
       const clients = BROKERS.map((b) => {
         const c = mqtt.connect(b.url, { connectTimeout: 8000, reconnectPeriod: 3000, clean: true, username: b.username, password: b.password });
@@ -691,7 +722,7 @@
 
   function openLive() {
     connect();
-    const url = pageUrl() + '?handy=' + encodeURIComponent(live.topic);
+    const url = pageUrl() + '?handy=' + encodeURIComponent(live.topic) + (live.server === 'fb' ? '&srv=fb' : '');
     const local = location.protocol === 'file:';
     const ov = document.createElement('div'); ov.className = 'overlay'; ov.id = 'ov-live';
     ov.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="h-live">
@@ -709,7 +740,7 @@
         <div class="feed">
           <p class="eyebrow">Was in der Datenbank ankommt</p>
           <ul class="feedlist" id="feedlist"></ul>
-          <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn--secondary" id="live-stop">Live beenden</button><button type="button" class="btn btn--primary" id="live-close">Zur Praxisliste</button></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn--secondary" id="live-stop">Live beenden</button><button type="button" class="btn btn--secondary" id="live-switch">Server wechseln (jetzt: ${serverName(live.server)})</button><button type="button" class="btn btn--primary" id="live-close">Zur Praxisliste</button></div>
         </div>
       </div></div>`;
     document.body.appendChild(ov);
@@ -717,8 +748,16 @@
     ov.querySelector('.xbtn').addEventListener('click', close);
     ov.querySelector('#live-close').addEventListener('click', close);
     ov.querySelector('#live-stop').addEventListener('click', () => { disconnect(); close(); });
+    ov.querySelector('#live-switch').addEventListener('click', () => {
+      disconnect(); close();
+      live.server = live.server === 'fb' ? 'mqtt' : 'fb';
+      try { localStorage.setItem('anamnese-server', live.server); } catch (e) {}
+      addLog('Live-Server gewechselt zu ' + serverName(live.server), 'good');
+      openLive();
+    });
     ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
-    if (live.es && live.es.readyState === 1) setStatus('ok', 'Verbunden · wartet auf Handys');
+    if (live.es && live.es.readyState === 1) setStatus('ok', 'Verbunden (' + serverName(live.server) + ') · wartet auf Handys');
+    if (live.server === 'fb' && !FIREBASE_URL) setStatus('err', 'Firebase-Adresse fehlt noch im Code');
     renderFeed();
   }
 
