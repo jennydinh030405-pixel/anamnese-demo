@@ -789,13 +789,26 @@
       const btn = m.querySelector('#m-send'); btn.disabled = true; btn.textContent = 'Wird gesendet …';
       try {
         if (!preview) {
-          const res = await fetch(RELAY + encodeURIComponent(topic), { method: 'POST', body: JSON.stringify(data) });
-          if (!res.ok) throw new Error('HTTP ' + res.status);
+          // ntfy.sh begrenzt Anfragen pro Netzwerk. Bei 429 oder Netzfehler kurz warten und erneut senden.
+          const waits = [0, 3000, 6000, 10000];
+          let res = null, lastErr = null;
+          for (let i = 0; i < waits.length; i++) {
+            if (waits[i]) { btn.textContent = 'Viele senden gerade … neuer Versuch'; await new Promise((r) => setTimeout(r, waits[i])); }
+            try {
+              res = await fetch(RELAY + encodeURIComponent(topic), { method: 'POST', body: JSON.stringify(data) });
+              if (res.ok) { lastErr = null; break; }
+              lastErr = new Error('HTTP ' + res.status);
+              if (res.status !== 429 && res.status < 500) break;
+            } catch (netErr) { lastErr = netErr; }
+          }
+          if (lastErr) throw lastErr;
         }
         form.outerHTML = `<div class="m__done panel"><div class="big">✅</div><h2>Danke!</h2><p class="section__lead" style="margin:0">${preview ? 'Vorschau: In der echten Version würde der Bogen jetzt an die Praxis gesendet.' : 'Dein Bogen ist angekommen. Schau auf den Beamer.'}</p></div>`;
       } catch (ex) {
         btn.disabled = false; btn.textContent = 'Fragebogen absenden';
-        err.innerHTML = '<li>Senden hat nicht geklappt. Bitte Internetverbindung prüfen und nochmal versuchen.</li>'; err.hidden = false;
+        const code = String(ex && ex.message || '');
+        const hint = code.includes('429') ? 'Der Übertragungsdienst ist gerade überlastet (zu viele Anfragen aus diesem Netz). Bitte WLAN aus, mobile Daten an und nochmal senden.' : 'Senden hat nicht geklappt. Bitte Internetverbindung prüfen und nochmal versuchen.';
+        err.innerHTML = '<li>' + hint + (code ? ' (' + esc(code) + ')' : '') + '</li>'; err.hidden = false;
       }
     });
   }
